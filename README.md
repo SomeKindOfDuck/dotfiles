@@ -1,7 +1,7 @@
 # dotfiles
 
 この Linux マシンで実際に使っている設定を chezmoi で保存するリポジトリ。
-管理場所は `~/Programs/Github/dotfiles` に統一する。
+管理場所は chezmoi 標準の `~/.local/share/chezmoi` に統一する。
 
 ## ファイルの関係
 
@@ -50,7 +50,8 @@ GitHub へ公開・同期する際は、変更内容を確認してから明示�
 ## 確認と反映
 
 ```sh
-chezmoi source-path        # ~/Programs/Github/dotfiles
+chezmoi source-path        # ~/.local/share/chezmoi
+chezmoi cd                 # 管理リポジトリでシェルを開く
 chezmoi managed            # 管理対象
 chezmoi status             # 実ファイルとの差分概要
 chezmoi diff               # apply で実ファイルに加わる変更
@@ -82,8 +83,9 @@ Alacritty の YAML と TOML は両方保存し、統合やアプリ設定の変�
 
 ## このマシンの chezmoi 設定
 
-`~/.config/chezmoi/chezmoi.toml` の `sourceDir` がこのリポジトリを指す。
-旧 `~/.local/share/chezmoi` は同じ場所へのシンボリックリンクで、別のコピーではない。
+管理リポジトリの実体は `~/.local/share/chezmoi` に置く。
+`~/.config/chezmoi/chezmoi.toml` では `sourceDir` を指定せず、標準の場所を使う。
+`~/Programs/Github/dotfiles` に別コピーやシンボリックリンクは置かない。
 このマシン固有の chezmoi 設定と変更前のバックアップは Git 管理の外に置く。
 `umask = 0o022` を指定し、設定ファイルは `644`、通常の設定ディレクトリは `755`、
 `private_` のディレクトリは `700` とする。

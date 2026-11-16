@@ -1,5 +1,8 @@
 # Linux dotfiles 復旧記録 — 2026-11-09
 
+以下は11月9日の復旧時点の記録。管理元の場所は11月16日に標準配置へ移した。
+現在の配置は README と末尾の追記を参照。
+
 ## 調査結果
 
 `~/Programs/Github/dotfiles` と `~/.local/share/chezmoi` は独立した Git checkout だった。
@@ -73,3 +76,18 @@ Alacritty の既存 YAML と TOML の統合も行っていない。
 アーカイブ内のパスはホームからの相対パス。
 元の chezmoi 設定ディレクトリには状態 DB だけがあり、`chezmoi.toml` は存在しなかった。
 復旧前のリポジトリ内容は今回のローカルコミットの親にも残る。
+
+## 2026-11-16 追記: 管理元を標準の場所へ移動
+
+管理リポジトリを `~/Programs/Github/dotfiles` から `~/.local/share/chezmoi` に移動した。
+後者はシンボリックリンクから実ディレクトリになり、旧 Programs 配下には何も残していない。
+ローカルの `chezmoi.toml` から `sourceDir` の指定だけを外し、umask や自動 commit / push の設定は維持した。
+
+`chezmoi apply` は実行せず、アプリが読む設定には触れていない。
+管理対象37ファイルの内容・権限・inode・更新日時が移動前後で一致し、chezmoi が生成する
+適用先の状態も完全に一致した。`chezmoi verify` は成功し、`status` / `diff` は空。
+Git の履歴・ブランチ・remote 設定もリポジトリごと保持した。
+
+移動前のバックアップは `~/.local/state/dotfiles/backups/20261116T043624Z-source-location/`。
+`repository-before.tar.gz` に旧リポジトリ、`chezmoi-config-before/` に元の設定・状態 DB、
+`before.json` と `validation.json` に変更前の記録と検証結果を保存した。
