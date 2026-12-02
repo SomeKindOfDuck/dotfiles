@@ -1,0 +1,9 @@
+# Versions preserved from the working Python 3.10.12 / R 4.1.2 installation.
+radian==0.6.6
+rchitect==0.3.40
+prompt-toolkit==3.0.38
+Pygments==2.15.1
+cffi==1.15.1
+six==1.16.0
+wcwidth==0.2.6
+pycparser==2.21

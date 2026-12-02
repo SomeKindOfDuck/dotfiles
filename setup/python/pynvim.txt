@@ -1,0 +1,4 @@
+# Versions preserved from the working Anaconda Python 3.12.7 provider.
+pynvim==0.6.0
+greenlet==3.0.1
+msgpack==1.0.3

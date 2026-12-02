@@ -71,6 +71,7 @@ chezmoi git -- status      # リポジトリの未コミット変更
 | Neovim | `init.lua`、`lua/`、`coc-settings.json`、`lazy-lock.json` |
 | ターミナル | Alacritty の TOML / 既存 YAML、`.tmux.conf` |
 | Git | `.gitconfig`、`.config/git/ignore` |
+| Python | uv の設定、プロジェクト環境を使う `ipython` ランチャー |
 | その他 | `.condarc`、bottom の `bottom.toml` |
 
 認証情報、履歴、キャッシュ、AI ツールの実行状態やローカル許可は対象外。
@@ -80,6 +81,41 @@ fish の `fish_variables` は自動更新される状態ファイルなので Gi
 今回の復旧は現行ファイルをそのまま保存したもの。`/home/duck/...` の絶対パスや、
 既存のツール・フォントへの依存は残っている。別マシンの完全な構築手順ではない。
 Alacritty の YAML と TOML は両方保存し、統合やアプリ設定の変更は行っていない。
+
+## Python のセットアップ
+
+Python 本体と Python 製の共通ツールは uv で管理する。fish は pyenv / conda を
+初期化しない。新しいマシンに uv とシステムの R をインストールした後、設定を
+反映して Python 部分をセットアップする。
+
+```sh
+chezmoi apply
+bash ~/.local/share/chezmoi/scripts/setup-python.sh
+```
+
+このスクリプトは標準 Python 3.11.15、radian 0.6.6、Pygments 2.15.1、
+pynvim 0.6.0、Neovim の import 整理用 isort 5.13.2 を用意する。
+移行時の挙動を保つため、radian と Pygments は
+Python 3.10.12、pynvim は Python 3.12.7 の独立した uv tool 環境で動かす。
+標準 Python は以前の pyenv の 3.11.12 から、既存の uv 管理版 3.11.15 に変わる。
+これはシェルの `python` / `python3` の既定値。uv 全体のバージョン固定は設けず、
+プロジェクトの `.python-version` / `.venv` を優先する。
+既存の同名コマンドを強制上書きするオプションは付けていない。
+
+`ipython` は現在の `.venv` に IPython 8 系を重ねて起動する。プロジェクトの
+依存関係・ロックファイルを同期せず、IPython は uv のキャッシュに分離する。
+Python バージョンごとに互換性のある 8 系を解決するため、IPython の依存関係は
+完全なバージョン固定ではない。Neovim の既存の `ipython` 呼び出しもこれを使う。
+
+新規プロジェクトでは `uv python pin 3.12`、`uv venv --managed-python`、
+`uv add ...`、`uv run ...` を使う。pyenv のように `.python-version` だけで
+シェルの `python` が自動で切り替わることはない。fish の既存の `.venv`
+自動有効化は維持している。
+
+既存の研究用 `.venv` や conda 環境は、このセットアップでは変更・削除しない。
+古い `.venv` は pyenv 配下の Python を参照しているため、その移行が済むまで
+`~/.pyenv` を削除しない。`.condarc` は旧環境用の設定として残す。
+現在の移行範囲と残存依存は [Python 移行記録](docs/python-uv-migration.md) を参照。
 
 ## このマシンの chezmoi 設定
 

@@ -3,6 +3,10 @@ README.md
 docs
 docs/**
 .gitignore
+scripts
+scripts/**
+setup
+setup/**
 
 # Local credentials, application state, and machine-specific chezmoi state.
 .ssh

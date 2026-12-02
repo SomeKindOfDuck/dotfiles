@@ -1,0 +1,3 @@
+#!/bin/sh
+# Use the current .venv, with IPython layered on top; do not sync the project.
+exec uv run --no-project --with 'ipython>=8.12,<9' python -m IPython "$@"

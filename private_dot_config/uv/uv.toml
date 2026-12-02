@@ -1,0 +1,2 @@
+# Prefer uv-managed Python, while allowing existing project virtual environments.
+python-preference = "managed"
