@@ -159,6 +159,7 @@ git config --global user.email
 | --- | --- |
 | `Missing scripts/bootstrap.py` | セットアップを含む版が取得できていない。移行元のpush状況と、手順2の更新を確認する |
 | Gitの `make` 中に `cargo: not found`、またはrustupの `unknown proxy name` | 初回導入処理を修正した移行用ブランチに更新し、同じコマンドを再実行する。下の「Ubuntu 26.04への移行」を参照。Cargoの手動導入やcloneのやり直しは不要 |
+| Neovimで `Plugin nvim-treesitter is not installed` | 初回起動時の読み込み順序を修正した移行用ブランチに更新し、セットアップを再実行する。プラグインを手動でcloneする必要はない |
 | 対応OS・XDGディレクトリのエラー | 手順1のOS・アーキテクチャと、標準の設定先を使っているか確認する |
 | GNOMEの設定が保留された | GNOMEのデスクトップ端末から、`--no-desktop` を付けずに再実行する |
 | 導入後も `CHECK` が残る | 不足するツールか設定差分かを確認する。設定差分は `chezmoi diff` で見られる |
@@ -409,6 +410,15 @@ GSETTINGS_BACKEND=memory /usr/bin/python3 -m unittest discover -s tests -v
 bash bootstrap.sh --dry-run
 bash bootstrap.sh --check --no-chsh --with-ai
 nvim --headless --cmd 'let g:dotfiles_bootstrap = 1' '+lua dofile("tests/smoke-nvim.lua")'
+```
+
+Neovimの初回導入は、空の設定・データ・キャッシュ領域から別途検証する。
+次のテストはネットワーク接続と導入済みのビルド用ツールを使い、固定したプラグインと
+パーサーの導入、再実行、通常起動でのハイライト・CoC・キーマップまで確認する。
+テスト用の一時領域は終了時に削除する。
+
+```sh
+bash tests/smoke-nvim-bootstrap.sh
 ```
 
 復旧の記録・バックアップの場所は [復旧記録](docs/linux-recovery-2026-11-09.md) にある。

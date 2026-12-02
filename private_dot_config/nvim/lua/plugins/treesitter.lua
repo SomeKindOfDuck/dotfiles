@@ -1,7 +1,9 @@
 return {
   "nvim-treesitter/nvim-treesitter",
   branch = "main",
-  lazy = false,
+  -- Bootstrap installs the lockfile first, then explicitly loads this plugin.
+  -- Normal editor startup still loads Tree-sitter eagerly.
+  lazy = vim.g.dotfiles_bootstrap and true or false,
   build = function()
     require("nvim-treesitter").update():wait(300000)
   end,

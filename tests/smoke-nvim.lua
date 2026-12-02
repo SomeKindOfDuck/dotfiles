@@ -1,6 +1,9 @@
 -- Run against an isolated home, or after bootstrap has restored the committed lock.
 local function check()
   assert(vim.v.errmsg == "", vim.v.errmsg)
+  if not vim.g.dotfiles_bootstrap then
+    assert(package.loaded["nvim-treesitter"], "Tree-sitter did not load during normal startup")
+  end
   local plugins = require("lazy.core.config").plugins
   require("lazy").load({ plugins = vim.tbl_keys(plugins) })
   assert(vim.g.colors_name == "tokyonight-moon", "theme changed")
