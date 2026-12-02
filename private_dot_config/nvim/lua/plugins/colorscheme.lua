@@ -1,7 +1,7 @@
 return {
   {
     "folke/tokyonight.nvim",
-    lazy = false,
+    lazy = vim.g.dotfiles_bootstrap and true or false,
     priority = 1000,
     config = function()
       vim.cmd([[set background=dark]])

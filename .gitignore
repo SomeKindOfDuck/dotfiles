@@ -7,3 +7,5 @@
 **/private_dot_claude/
 .env
 .env.*
+__pycache__/
+*.pyc

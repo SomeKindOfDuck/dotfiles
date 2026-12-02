@@ -1,0 +1,150 @@
+{
+  "platform": "Ubuntu 22.04 x86_64",
+  "apt": [
+    "ca-certificates",
+    "curl",
+    "git",
+    "fish",
+    "tmux",
+    "direnv",
+    "fzf",
+    "jq",
+    "unzip",
+    "xz-utils",
+    "build-essential",
+    "cmake",
+    "pkg-config",
+    "libssl-dev",
+    "libxml2-dev",
+    "libcurl4-openssl-dev",
+    "libicu-dev",
+    "r-base",
+    "r-base-dev",
+    "clangd",
+    "ncurses-term",
+    "xsel",
+    "wl-clipboard"
+  ],
+  "apt_desktop": [
+    "fontconfig",
+    "libfreetype6-dev",
+    "libfontconfig1-dev",
+    "libxcb-xfixes0-dev",
+    "libxkbcommon-dev",
+    "python3-gi",
+    "gir1.2-glib-2.0",
+    "gnome-settings-daemon-common",
+    "gsettings-desktop-schemas",
+    "ibus-mozc",
+    "fonts-noto-cjk"
+  ],
+  "rust": "1.70.0",
+  "cargo": [
+    {
+      "package": "bat",
+      "bin": "bat",
+      "version": "0.23.0"
+    },
+    {
+      "package": "bottom",
+      "bin": "btm",
+      "version": "0.9.2"
+    },
+    {
+      "package": "exa",
+      "bin": "exa",
+      "version": "0.10.1"
+    },
+    {
+      "package": "fd-find",
+      "bin": "fd",
+      "version": "8.7.0"
+    },
+    {
+      "package": "ripgrep",
+      "bin": "rg",
+      "version": "13.0.0"
+    },
+    {
+      "package": "starship",
+      "bin": "starship",
+      "version": "1.15.0"
+    },
+    {
+      "package": "alacritty",
+      "bin": "alacritty",
+      "version": "0.12.1",
+      "desktop": true
+    }
+  ],
+  "assets": {
+    "chezmoi": {
+      "version": "2.74.2",
+      "url": "https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_linux_amd64.tar.gz",
+      "sha256": "5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb",
+      "root": ".",
+      "bins": {
+        "chezmoi": "chezmoi"
+      }
+    },
+    "uv": {
+      "version": "0.11.3",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.11.3/uv-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "c0f3236f146e55472663cfbcc9be3042a9f1092275bbe3fe2a56a6cbfd3da5ce",
+      "root": "uv-x86_64-unknown-linux-gnu",
+      "bins": {
+        "uv": "uv",
+        "uvx": "uvx"
+      }
+    },
+    "node": {
+      "version": "24.13.0",
+      "url": "https://nodejs.org/dist/v24.13.0/node-v24.13.0-linux-x64.tar.xz",
+      "sha256": "e798599612f4bb71333a3397ab0d095fd62214e115aea45aa858a145fc72d67e",
+      "root": "node-v24.13.0-linux-x64",
+      "bins": {
+        "node": "bin/node",
+        "npm": "bin/npm",
+        "npx": "bin/npx"
+      }
+    },
+    "nvim": {
+      "version": "0.12.6",
+      "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-x86_64.tar.gz",
+      "sha256": "474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87",
+      "root": "nvim-linux-x86_64",
+      "bins": {
+        "nvim": "bin/nvim"
+      }
+    },
+    "font": {
+      "version": "3.0.2",
+      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.0.2/Hack.zip",
+      "sha256": "e9e620aa5c9a02ae60cc41e959bf74b29592f9efd64235ed9b93abfa448674a1"
+    },
+    "rustup": {
+      "version": "1.26.0",
+      "url": "https://static.rust-lang.org/rustup/archive/1.26.0/x86_64-unknown-linux-gnu/rustup-init",
+      "sha256": "0b2f6c8f85a3d02fde2efc0ced4657869d73fccfce59defb4e8d29233116e6db"
+    },
+    "luals": {
+      "version": "3.6.22",
+      "url": "https://github.com/LuaLS/lua-language-server/releases/download/3.6.22/lua-language-server-3.6.22-linux-x64.tar.gz",
+      "sha256": "6c13a40be8fbf95b6c8f637c2069ebedbf123fb72a1dd89b44f0e676af993a40"
+    }
+  },
+  "coc": {
+    "coc-clangd": "0.33.0",
+    "coc-html": "1.9.2",
+    "coc-json": "1.9.19",
+    "coc-lua": "2.0.6",
+    "coc-pairs": "1.5.6",
+    "coc-pyright": "1.1.414",
+    "coc-r-lsp": "1.2.1",
+    "coc-snippets": "3.4.10"
+  },
+  "ai": {
+    "codex": "0.172.0",
+    "claude": "2.1.316"
+  }
+}

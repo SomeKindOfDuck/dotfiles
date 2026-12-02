@@ -1,0 +1,75 @@
+import argparse
+import hashlib
+import importlib.util
+import io
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from unittest import mock
+
+REPO = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("bootstrap", REPO / "scripts/bootstrap.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class BootstrapTest(unittest.TestCase):
+    def test_rejects_archive_path_and_symlink_escape(self):
+        for name, target in [("../escaped", None), ("link", "../outside")]:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                archive = root / "bad.tar"
+                with tarfile.open(archive, "w") as t:
+                    item = tarfile.TarInfo(name)
+                    if target:
+                        item.type = tarfile.SYMTYPE
+                        item.linkname = target
+                    else:
+                        item.size = 4
+                    t.addfile(item, None if target else io.BytesIO(b"data"))
+                (root / "output").mkdir()
+                with self.assertRaises(RuntimeError):
+                    module.extract(archive, root / "output")
+                self.assertFalse((root / "escaped").exists())
+
+    def test_checksum_mismatch_does_not_install(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "download"
+            path.write_bytes(b"corrupt download")
+            with self.assertRaises(RuntimeError):
+                module.verify(path, hashlib.sha256(b"expected download").hexdigest())
+
+    def test_replacing_link_preserves_original_for_restore(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            setup = module.Bootstrap(argparse.Namespace(), home=root)
+            old, new, link = root / "old", root / "new", root / ".local/bin/tool"
+            old.write_text("original"); new.write_text("replacement")
+            link.parent.mkdir(parents=True); link.symlink_to(old)
+            setup.link(link, new)
+            saved = setup.backup / "files/.local/bin/tool"
+            self.assertEqual(saved.resolve(), old)
+            self.assertEqual(link.resolve(), new)
+            setup.link(link, new)
+            self.assertEqual(saved.resolve(), old)
+            self.assertEqual(old.read_text(), "original")
+
+    def test_dry_run_cannot_launch_installers_or_create_state(self):
+        with mock.patch("sys.argv", ["bootstrap.py", "--dry-run"]), \
+             mock.patch.object(module.subprocess, "run", side_effect=AssertionError("mutation")), \
+             mock.patch.object(module.Path, "mkdir", side_effect=AssertionError("mutation")), \
+             mock.patch.object(module, "Bootstrap", side_effect=AssertionError("installation")):
+            self.assertEqual(module.main(), 0)
+
+    def test_version_matching_is_exact(self):
+        with mock.patch.object(module, "capture", return_value="tool v1.2.30"):
+            self.assertFalse(module.version_matches("tool", "1.2.3"))
+        with mock.patch.object(module, "capture", return_value="tool v1.2.3 (build abc)"):
+            self.assertTrue(module.version_matches("tool", "1.2.3"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,7 +3,7 @@ local set = vim.keymap.set
 return {
   "neoclide/coc.nvim",
   branch = "master",
-  build = "yarn install --frozen-lockfile",
+  build = "npm ci --no-audit --no-fund",
   event = "VeryLazy",
 
   config = function()

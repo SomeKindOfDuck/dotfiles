@@ -12,10 +12,6 @@ return {
             command = { "ipython" },
             format = common.bracketed_paste,
           },
-          julia = {
-            command = { "julia" },
-            format = common.bracketed_paste,
-          },
           r = {
             command = { "radian", "--no-save" },
             format = common.bracketed_paste,

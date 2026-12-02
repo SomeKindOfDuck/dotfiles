@@ -1,0 +1,14 @@
+{
+  "name": "dotfiles-coc-extensions",
+  "private": true,
+  "dependencies": {
+    "coc-clangd": "0.33.0",
+    "coc-html": "1.9.2",
+    "coc-json": "1.9.19",
+    "coc-lua": "2.0.6",
+    "coc-pairs": "1.5.6",
+    "coc-pyright": "1.1.414",
+    "coc-r-lsp": "1.2.1",
+    "coc-snippets": "3.4.10"
+  }
+}
