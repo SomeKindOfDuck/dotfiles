@@ -1,4 +1,5 @@
 import argparse
+from contextlib import ExitStack
 import hashlib
 import importlib.util
 import io
@@ -69,6 +70,57 @@ class BootstrapTest(unittest.TestCase):
             self.assertFalse(module.version_matches("tool", "1.2.3"))
         with mock.patch.object(module, "capture", return_value="tool v1.2.3 (build abc)"):
             self.assertTrue(module.version_matches("tool", "1.2.3"))
+
+    def test_fresh_setup_has_cargo_before_source_builds(self):
+        with tempfile.TemporaryDirectory() as d, ExitStack() as patches:
+            root = Path(d)
+            setup = module.Bootstrap(argparse.Namespace(), home=root)
+            setup.config, setup.data = root / ".config", root / ".local/share"
+            installer = root / "checksum-rustup-init"
+            installer.write_bytes(b"verified installer")
+            original_run, original_read = module.run, Path.read_text
+            installations = []
+
+            def run_with_installer(args, **kwargs):
+                if Path(args[0]).name == "rustup-init":
+                    self.assertEqual(Path(args[0]).read_bytes(), installer.read_bytes())
+                    installations.append(args)
+                    rust_bin = root / ".cargo/bin"
+                    rust_bin.mkdir(parents=True)
+                    for tool in ("cargo", "rustc"):
+                        command = rust_bin / tool
+                        command.write_text("#!/bin/sh\nprintf '%s\\n' '" + tool + " " + module.SPEC["rust"] + "'\n")
+                        command.chmod(0o755)
+                    return subprocess.CompletedProcess(args, 0)
+                return original_run(args, **kwargs)
+
+            def build_sources():
+                # Git's Makefile resolves Cargo through PATH, not an absolute path.
+                self.assertTrue(module.version_matches("cargo", module.SPEC["rust"]),
+                                "Cargo must be usable before Git's make starts")
+
+            def read_text(path, *args, **kwargs):
+                if path == Path("/etc/os-release"):
+                    return 'ID=ubuntu\nVERSION_ID="26.04"\n'
+                return original_read(path, *args, **kwargs)
+
+            patches.enter_context(mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin", "SUDO_USER": ""}))
+            patches.enter_context(mock.patch.object(module.Path, "home", return_value=root))
+            patches.enter_context(mock.patch.object(module.Path, "read_text", read_text))
+            patches.enter_context(mock.patch.object(module.platform, "machine", return_value="x86_64"))
+            patches.enter_context(mock.patch("sys.argv", ["bootstrap.py", "--user-only", "--no-desktop"]))
+            patches.enter_context(mock.patch.object(module, "Bootstrap", return_value=setup))
+            patches.enter_context(mock.patch.object(module, "run", side_effect=run_with_installer))
+            patches.enter_context(mock.patch.object(setup, "download", return_value=installer))
+            patches.enter_context(mock.patch.object(setup, "source_tools", side_effect=build_sources))
+            # Rust is needed even if there are no Cargo applications left to install.
+            for stage in ("apt", "binaries", "cargo", "fonts", "settings", "python_and_r", "editor", "desktop", "shell", "ai"):
+                patches.enter_context(mock.patch.object(setup, stage))
+            patches.enter_context(mock.patch.object(setup, "check", return_value=0))
+            self.assertEqual(module.main(), 0)
+            setup.rust()
+            self.assertEqual(len(installations), 1)
+            self.assertEqual(installer.read_bytes(), b"verified installer")
 
     def test_incompatible_download_does_not_replace_working_command(self):
         with tempfile.TemporaryDirectory() as d:

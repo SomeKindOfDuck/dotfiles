@@ -218,20 +218,27 @@ class Bootstrap:
             else:
                 self.link(self.bin / name, destination / "bin" / name)
 
-    def cargo(self):
-        selected = [p for p in SPEC["cargo"] if not (self.args.no_desktop and p.get("desktop"))]
-        missing = [p for p in selected if not version_matches(self.bin / p["bin"], p["version"])]
-        if not missing:
-            return
+    def rust(self):
+        # Git also uses Cargo, even when all Cargo-installed applications exist.
         cargo = self.home / ".cargo/bin/cargo"
         if not cargo.exists():
-            installer = self.download("rustup")
-            installer.chmod(0o755)
-            run([installer, "-y", "--no-modify-path", "--profile", "minimal", "--default-toolchain", SPEC["rust"]])
+            downloaded = self.download("rustup")
+            # rustup selects installer/proxy mode from its executable's basename.
+            with tempfile.TemporaryDirectory(dir=downloaded.parent) as d:
+                installer = Path(d) / "rustup-init"
+                shutil.copy2(downloaded, installer)
+                installer.chmod(0o755)
+                run([installer, "-y", "--no-modify-path", "--profile", "minimal", "--default-toolchain", SPEC["rust"]])
         rustc = self.home / ".cargo/bin/rustc"
         if not version_matches(rustc, SPEC["rust"]):
             run([self.home / ".cargo/bin/rustup", "toolchain", "install", SPEC["rust"], "--profile", "minimal"])
             run([self.home / ".cargo/bin/rustup", "default", SPEC["rust"]])
+        run([cargo, "+" + SPEC["rust"], "--version"])
+
+    def cargo(self):
+        selected = [p for p in SPEC["cargo"] if not (self.args.no_desktop and p.get("desktop"))]
+        missing = [p for p in selected if not version_matches(self.bin / p["bin"], p["version"])]
+        cargo = self.home / ".cargo/bin/cargo"
         for package in missing:
             destination = self.tools / f"{package['package']}-{package['version']}"
             if not version_matches(destination / "bin" / package["bin"], package["version"]):
@@ -454,8 +461,9 @@ def main():
         print("Target: " + SPEC["platform"])
         print("1. apt: " + ("skipped (--user-only)" if args.user_only else " ".join(SPEC["apt"] + ([] if args.no_desktop else SPEC["apt_desktop"]))))
         print("2. Pinned, SHA256-verified user tools: " + ", ".join(name for name, asset in SPEC["assets"].items() if "bins" in asset))
+        print("3. Rust/Cargo " + SPEC["rust"] + " (required before building Git)")
         print("   Source builds: " + ", ".join(p["name"] + " " + p["version"] for p in SPEC["source"]))
-        print("3. Rust " + SPEC["rust"] + ": " + ", ".join(p["package"] + " " + p["version"] for p in SPEC["cargo"] if not (args.no_desktop and p.get("desktop"))))
+        print("   Cargo applications: " + ", ".join(p["package"] + " " + p["version"] for p in SPEC["cargo"] if not (args.no_desktop and p.get("desktop"))))
         print("4. Backup managed settings, then chezmoi apply")
         print("5. uv Python/REPL tools, R languageserver; locked Neovim plugins and CoC extensions")
         if not args.no_desktop:
@@ -482,6 +490,7 @@ def main():
     if not args.user_only:
         setup.apt()
     setup.binaries()
+    setup.rust()
     setup.source_tools()
     setup.cargo()
     setup.fonts()

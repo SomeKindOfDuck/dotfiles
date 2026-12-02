@@ -98,6 +98,7 @@ bash ~/.local/share/chezmoi/bootstrap.sh --no-desktop --no-chsh
 ```
 
 初回はGit・tmux・Tree-sitter CLI・Alacritty・Rパッケージをビルドするため、処理完了まで待つ。
+GitのビルドにもCargoを使うため、スクリプトが先にRust／Cargoを導入する。
 設定の反映前にはバックアップを作成し、保存先を `Backup:` として表示する。
 既存の管理対象設定はリポジトリの内容に置き換わるので、すでに設定のあるPCでは
 先に変更予定と[バックアップの説明](#セットアップのバックアップ)を確認する。
@@ -157,6 +158,7 @@ git config --global user.email
 | 状況 | 対応 |
 | --- | --- |
 | `Missing scripts/bootstrap.py` | セットアップを含む版が取得できていない。移行元のpush状況と、手順2の更新を確認する |
+| Gitの `make` 中に `cargo: not found`、またはrustupの `unknown proxy name` | 初回導入処理を修正した移行用ブランチに更新し、同じコマンドを再実行する。下の「Ubuntu 26.04への移行」を参照。Cargoの手動導入やcloneのやり直しは不要 |
 | 対応OS・XDGディレクトリのエラー | 手順1のOS・アーキテクチャと、標準の設定先を使っているか確認する |
 | GNOMEの設定が保留された | GNOMEのデスクトップ端末から、`--no-desktop` を付けずに再実行する |
 | 導入後も `CHECK` が残る | 不足するツールか設定差分かを確認する。設定差分は `chezmoi diff` で見られる |
@@ -199,6 +201,16 @@ Wayland・日本語入力・クリップボード操作は、手順5で確認す
 
 新規インストールしたUbuntu 26.04（GNOME、x86_64）では、上の新規セットアップ手順を使う。
 このPCのホーム全体や `.venv` をコピーする必要はない。必要なデータ・研究リポジトリ・認証は別途準備する。
+
+移行用の修正は `migration/ubuntu-26.04` ブランチにある。clone後、セットアップ前に切り替える。
+途中で失敗した場合も、この手順で更新してからセットアップを再実行できる。
+
+```sh
+git -C ~/.local/share/chezmoi fetch origin
+git -C ~/.local/share/chezmoi switch migration/ubuntu-26.04
+git -C ~/.local/share/chezmoi pull --ff-only
+bash ~/.local/share/chezmoi/bootstrap.sh
+```
 
 - 26.04のGNOMEセッションは[Waylandのみ](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/#wayland-session)。
   AlacrittyはWayland対応でビルドし、Neovim用には `wl-clipboard` を導入する。
