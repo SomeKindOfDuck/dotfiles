@@ -9,18 +9,20 @@ command -v "$uv_bin" >/dev/null
 command -v R >/dev/null
 
 # Keep the tool runtimes; use the already-installed uv Python 3.11 patch release.
-"$uv_bin" python install --no-bin 3.10.12 3.12.7
+"$uv_bin" python install --no-bin 3.12.7
 "$uv_bin" python install --default 3.11.15
 
-"$uv_bin" tool install --managed-python --python 3.10.12 \
-    --constraints "$repo_dir/setup/python/radian.txt" radian==0.6.6
-"$uv_bin" tool install --managed-python --python 3.10.12 Pygments==2.15.1
-"$uv_bin" tool install --managed-python --python 3.12.7 \
+# radian and the IPython wrapper/runtime are intentionally held at their current versions.
+if [[ "$(Rscript --vanilla -e 'cat(getRversion() < "4.5")')" != "TRUE" ]]; then
+    printf '%s\n' 'radian is deferred on R >= 4.5; Neovim uses R when radian is absent.'
+elif ! radian --version 2>/dev/null | grep -q '0\.6\.6'; then
+    "$uv_bin" python install --no-bin 3.10.12
+    "$uv_bin" tool install --managed-python --python 3.10.12 \
+        --constraints "$repo_dir/setup/python/radian.txt" radian==0.6.6
+fi
+"$uv_bin" tool install --upgrade --managed-python --python 3.12.7 Pygments==2.21.0
+"$uv_bin" tool install --upgrade --managed-python --python 3.12.7 \
     --constraints "$repo_dir/setup/python/pynvim.txt" pynvim==0.6.0
-"$uv_bin" tool install --managed-python --python 3.11.15 isort==5.13.2
-
-# Warm the REPL cache without discovering or modifying a project environment.
-(cd / && "$uv_bin" run --no-project --managed-python --python 3.11.15 \
-    --with 'ipython>=8.12,<9' python -m IPython --version)
+"$uv_bin" tool install --upgrade --managed-python --python 3.11.15 isort==9.0.2
 
 printf '%s\n' 'Python tools are ready. Open a new terminal to use the updated fish configuration.'

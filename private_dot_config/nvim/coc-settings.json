@@ -1,4 +1,5 @@
 {
+  "r.lsp.args": ["-e", ".libPaths(c(path.expand('~/.local/share/dotfiles/r-library'), .libPaths()))"],
   "snippets.ultisnips.pythonPrompt": false,
   "suggest.noselect": true,
   "suggest.preferCompleteThanJumpPlaceholder": false,

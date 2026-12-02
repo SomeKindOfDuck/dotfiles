@@ -70,6 +70,38 @@ class BootstrapTest(unittest.TestCase):
         with mock.patch.object(module, "capture", return_value="tool v1.2.3 (build abc)"):
             self.assertTrue(module.version_matches("tool", "1.2.3"))
 
+    def test_incompatible_download_does_not_replace_working_command(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            setup = module.Bootstrap(argparse.Namespace(), home=root)
+            command = root / ".local/bin/example"
+            command.parent.mkdir(parents=True)
+            command.write_text("working original")
+            archive = root / "download"
+            archive.write_text("incompatible executable")
+            asset = {"version": "1.2.3", "sha256": "checked", "format": "binary",
+                     "root": ".", "bins": {"example": "example"}}
+            with mock.patch.object(module, "SPEC", {"assets": {"example": asset}}), \
+                 mock.patch.object(module.shutil, "which", return_value=None), \
+                 mock.patch.object(setup, "download", return_value=archive), \
+                 mock.patch.object(module, "version_matches", return_value=False):
+                with self.assertRaises(RuntimeError):
+                    setup.binaries()
+            self.assertEqual(command.read_text(), "working original")
+
+    def test_launcher_can_replace_binary_link_without_changing_binary(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            setup = module.Bootstrap(argparse.Namespace(), home=root)
+            binary, link = root / "binary", root / ".local/bin/tool"
+            binary.write_bytes(b"\x7fELF\xff\x00")
+            link.parent.mkdir(parents=True)
+            link.symlink_to(binary)
+            setup.write(link, "#!/bin/sh\nexec /usr/bin/true\n")
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(binary.read_bytes(), b"\x7fELF\xff\x00")
+            self.assertEqual((setup.backup / "files/.local/bin/tool").resolve(), binary)
+
 
 if __name__ == "__main__":
     unittest.main()

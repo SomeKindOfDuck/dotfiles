@@ -1,3 +1,5 @@
+set -g default-shell {{ printf "%s/.local/bin/fish" .chezmoi.homeDir | quote }}
+
 # ---- 基本 ----
 # prefix: Ctrl-b は Claude Code (background), Ctrl-a は行頭移動と衝突するので Alt-Space に
 unbind C-b

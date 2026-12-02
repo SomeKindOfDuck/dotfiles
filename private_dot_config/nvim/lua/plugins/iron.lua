@@ -13,7 +13,7 @@ return {
             format = common.bracketed_paste,
           },
           r = {
-            command = { "radian", "--no-save" },
+            command = { vim.fn.executable("radian") == 1 and "radian" or "R", "--no-save" },
             format = common.bracketed_paste,
           }
         },

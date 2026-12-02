@@ -6,14 +6,14 @@
 ## 新しいPCへのセットアップ
 
 Ubuntuをインストールした後、以下を順番に行う。
-対象は **Ubuntu 22.04 / x86_64**。デスクトップのキー設定はGNOME向け。
+対象は **Ubuntu 22.04 / 26.04、x86_64**。デスクトップのキー設定はGNOME向け。
 インターネット接続と、sudoを使える通常のログインユーザーが必要。
 設定先は標準の `~/.config` と `~/.local/share` を使う。
 
 ### 1. OSを確認して、取得用のツールを入れる
 
 端末を開き、OSとCPUアーキテクチャを確認する。
-`VERSION_ID="22.04"`、`ID=ubuntu`、`x86_64` が対象。
+`VERSION_ID="22.04"` または `"26.04"`、`ID=ubuntu`、`x86_64` が対象。
 
 ```sh
 cat /etc/os-release
@@ -69,6 +69,7 @@ bash ~/.local/share/chezmoi/bootstrap.sh --dry-run
 | `--with-ai` | CodexとClaude Codeも導入する。ログインは後で行う |
 | `--no-desktop` | SSH先などで、Alacritty・フォント・GNOME・日本語入力の導入を省略する |
 | `--no-chsh` | 現在のログインシェルを維持する |
+| `--user-only` | 既存PCでaptとログインシェル変更を省略する。ビルド用ライブラリは事前に必要 |
 
 オプションは組み合わせられる。例えば、SSH先の確認なら
 `--dry-run --no-desktop --no-chsh` を指定する。
@@ -96,7 +97,7 @@ SSH先でデスクトップ環境を入れず、現在のログインシェル�
 bash ~/.local/share/chezmoi/bootstrap.sh --no-desktop --no-chsh
 ```
 
-初回はRust製CLIとRパッケージをビルドするため、処理完了まで待つ。
+初回はGit・tmux・Tree-sitter CLI・Alacritty・Rパッケージをビルドするため、処理完了まで待つ。
 設定の反映前にはバックアップを作成し、保存先を `Backup:` として表示する。
 既存の管理対象設定はリポジトリの内容に置き換わるので、すでに設定のあるPCでは
 先に変更予定と[バックアップの説明](#セットアップのバックアップ)を確認する。
@@ -162,26 +163,61 @@ git config --global user.email
 [普段の保存手順](#普段の保存手順)で管理元へ取り込む。
 導入前へ戻したい場合は、次の[バックアップの説明](#セットアップのバックアップ)を参照する。
 
+## 既存PCを更新する場合
+
+sudoを使える端末では、新規セットアップと同じコマンドを実行する。
+ユーザー領域だけを更新する場合は次を使う。
+
+```sh
+bash ~/.local/share/chezmoi/bootstrap.sh --user-only --with-ai
+```
+
+`--user-only` ではログインシェルを変更しない。Alacrittyとtmuxは設定から
+`~/.local/bin/fish` を起動するため、新しい端末・セッションでは新版を使える。
+実行中のAlacritty・Neovim・tmuxサーバーは終了させない。更新後に新しい端末を開き、
+Neovimを起動し直す。tmuxは旧版サーバーが残っている間、対応するUbuntu標準の
+旧クライアントへ自動で接続を切り替える。既存セッションを通常どおり終了した後は新版を使う。
+既存セッションを残したまま新版を試す場合は `tmux -L updated` で別サーバーを起動できる。
+
+Alacrittyの旧YAMLはバックアップ後に削除し、色・フォント・透過率・Shift+Enterを
+`~/.config/alacritty/alacritty.toml` に統合する。旧YAMLで無効だった
+`padding.dynamic_padding` は従来の見た目に合わせてfalseにする。
+旧マウスのダブル／トリプルクリック閾値は新版に設定項目がないため引き継がない。
+
+NeovimのTree-sitterは新しいmainのAPIを使い、パーサーを
+`~/.local/share/nvim/site` に導入する。Python・R・Lua・Vimの構文解析とハイライト、
+Rを除く対応言語のインデント、未導入言語のパーサー自動導入を維持する。
+
+Ubuntu 22.04で更新・起動テストを行い、Ubuntu 26.04の最小環境では
+パッケージ解決、主要バイナリの起動、Python 3.14でのセットアップテスト、
+GNOME設定スキーマへの適用を確認した。26.04の実デスクトップでの
+Wayland・日本語入力・クリップボード操作は、手順5で確認する。
+
 ## 復元するもの
 
 | 復元するもの | 内容 |
 | --- | --- |
 | シェル | fish、Starship、direnv、fzf、既存のエイリアス・`.venv` 自動有効化 |
-| ターミナル | tmux のキー設定、Alacritty 0.12.1、現在有効な YAML、Hack Nerd Font 3.0.2 |
-| CLI | exa、bat、fd、ripgrep、bottom、Git、jq |
-| Neovim | 0.12.6、設定・キー設定、`lazy-lock.json` のプラグイン、CoC拡張8個、Tree-sitterパーサー |
-| 言語環境 | Node 24.13.0 / npm、uv / Python、IPython、pynvim、isort、R / radian、R・Lua・C/C++言語サーバー |
+| ターミナル | tmux のキー設定、Alacritty 0.17.0、統合したTOML設定、Hack Nerd Font 3.5.1 |
+| CLI | eza、bat、fd、ripgrep、bottom、Git、jq。`e` / `el` / `ea` / `eal` / `tree` は維持 |
+| Neovim | 0.12.7、設定・キー設定、`lazy-lock.json` のプラグイン、CoC拡張8個、Tree-sitterパーサー |
+| 言語環境 | Node 26.14.0 LTS / 同梱npm、uv / Python、IPython、pynvim、isort、R / radian、R・Lua・C/C++言語サーバー |
 | GNOME | Alt+ReturnでAlacritty、Alt+BackSpaceで閉じる、CapsをCtrl、Mozc＋日本語配列 |
-| 任意 | `--with-ai` で Codex 0.172.0、Claude Code 2.1.316。認証は各PCで行う |
+| 任意 | `--with-ai` で Codex 0.173.0、Claude Code 2.1.334。認証は各PCで行う |
 
 バージョン・配布URL・SHA256は [setup/terminal.json](setup/terminal.json)、
 CoC拡張とその依存関係は [setup/coc/package-lock.json](setup/coc/package-lock.json) に保存。
-Rust製CLIは現在と同じ Rust 1.70.0 と各crateのロックファイルでビルドする。
+Tree-sitter CLI 0.27.2とAlacrittyはRust 1.100.1・各crateのロックファイルでビルドする。
+その他の主要CLIは公式の検証済み配布物、Gitとtmuxはバージョン固定のソースを使う。
+実行ファイルは `~/.local/bin`、実体は `~/.local/share/dotfiles/tools` に配置する。
 Nodeは公式配布物をユーザー領域に置く。新たなNode管理ツールやYarnは必要ない。
 
 これは現在の操作環境を復元するための構成。aptの更新版、R言語サーバーの間接依存、
 IPythonの互換8系、AIツールの自動更新まで固定したOSイメージではない。
-Alacrittyやexaを含む古いバージョンの更新は、別途動作確認して定義を更新する。
+radian 0.6.6、IPython互換8系、既存Pythonランタイムは今回の更新対象から外している。
+R 4.5以降（Ubuntu 26.04標準のRを含む）では、据え置きradianの依存が非互換なため、
+radianの自動導入を保留する。NeovimのR REPLはradianがなければ標準の `R --no-save` を使う。
+R言語サーバー0.3.22はエディタ専用ライブラリに入れ、研究用Rライブラリを置き換えない。
 GNOMEは選択したキー・入力設定だけを扱い、テーマ・拡張機能・ディスプレイ設定は対象外。
 
 Julia、Poetry、pyenv、Anaconda、Zotero、ImageJ、自作・研究用CLIは導入しない。
@@ -267,7 +303,7 @@ chezmoi git -- status      # リポジトリの未コミット変更
 | --- | --- |
 | シェル | `.bashrc`、`.bash_logout`、`.profile`、fish の `config.fish`、配色・キー設定 |
 | Neovim | `init.lua`、`lua/`、`coc-settings.json`、`lazy-lock.json` |
-| ターミナル | Alacritty の TOML / 既存 YAML、`.tmux.conf` |
+| ターミナル | 統合したAlacrittyのTOML、`.tmux.conf` |
 | Git | `.gitconfig`、`.config/git/ignore` |
 | Python | uv の設定、プロジェクト環境を使う `ipython` ランチャー |
 | その他 | bottom の `bottom.toml` |
@@ -275,8 +311,7 @@ chezmoi git -- status      # リポジトリの未コミット変更
 認証情報、履歴、キャッシュ、AI ツールの実行状態やローカル許可は対象外。
 fish の `fish_variables` は自動更新される状態ファイルなので Git 管理しない。
 ユーザーサービスは対象外。GNOMEの選択した設定はセットアップスクリプトが反映する。
-Alacritty 0.12.1 は YAML を読むため、現在有効な設定をそのまま復元する。
-保存済みの小さな TOML は残しているが、0.12.1で有効な設定とは扱わない。
+AlacrittyはTOMLだけを管理する。旧YAMLは更新時にバックアップして削除する。
 
 ## Python のセットアップ
 
@@ -289,10 +324,11 @@ chezmoi apply
 bash ~/.local/share/chezmoi/scripts/setup-python.sh
 ```
 
-このスクリプトは標準 Python 3.11.15、radian 0.6.6、Pygments 2.15.1、
-pynvim 0.6.0、Neovim の import 整理用 isort 5.13.2 を用意する。
-移行時の挙動を保つため、radian と Pygments は
-Python 3.10.12、pynvim は Python 3.12.7 の独立した uv tool 環境で動かす。
+このスクリプトは標準 Python 3.11.15、Pygments 2.21.0、
+pynvim 0.6.0、Neovimのimport整理用isort 9.0.2を用意する。
+radian 0.6.6はR 4.5未満だけで導入し、既存の同バージョンは変更しない。
+radianはPython 3.10.12、PygmentsとpynvimはPython 3.12.7、
+isortはPython 3.11.15の独立したuv tool環境で動かす。
 標準 Python は以前の pyenv の 3.11.12 から、既存の uv 管理版 3.11.15 に変わる。
 これはシェルの `python` / `python3` の既定値。uv 全体のバージョン固定は設けず、
 プロジェクトの `.python-version` / `.venv` を優先する。
@@ -323,24 +359,26 @@ Python バージョンごとに互換性のある 8 系を解決するため、I
 `umask = 0o022` を指定し、設定ファイルは `644`、通常の設定ディレクトリは `755`、
 `private_` のディレクトリは `700` とする。
 
-## 検証（2026-12-02）
+## 検証（2026-12-02更新）
 
-- Ubuntu 22.04上で公式バイナリ4種を展開し、起動・バージョンを確認。
-- Rust製CLI7個を別のインストール先へ新規ビルドし、すべて成功。
-- 空のNeovim設定・データ領域からプラグイン23個を復元。コミットとロックファイルが一致し、CoC起動・テーマ・パーサーを確認。
-- CoC拡張8個を `npm ci` で復元。Lua言語サーバーの新規配置も確認。
-- 既存のRユーザー・サイトライブラリを使わず、R言語サーバーのビルド・ロードを確認。
-- 隔離したホームでPython本体・uv tools・IPython・Codex・Claude Codeを新規導入。
-- バックアップ、チェックサム不一致、危険なアーカイブ、dry-run、GNOME既存ショートカット保持の自動テストを実施。
+- Ubuntu 22.04でバイナリを更新し、Git・tmux・Tree-sitter CLI・Alacrittyをビルド。
+- 仮想画面でAlacrittyのTOML読込・フォント描画・fish起動を確認。
+- Neovimの新規パーサー導入とプラグイン一式を隔離環境で確認した後、本環境でも構文解析・ハイライト・インデント・透明配色・CoC・主要キーマップを確認。
+- 移行時に残ったパーサーqueryの一時パス参照を修正し、セットアップにもquery読込検証を追加。
+- 既存tmux 3.2aサーバーへの3.8クライアント接続で発生したエラーを再現。互換クライアントによる接続と、3.8の新規サーバー起動を確認。
+- isort 5.13.2と9.0.2で、対象5リポジトリのPythonファイル59個の整形結果が一致。
+- R言語サーバーは専用ライブラリに導入。radian、IPythonランチャー、研究用環境は維持。
+- Ubuntu 26.04.1の最小環境でaptパッケージ解決、主要ツール起動、Python 3.14による自動テスト、GNOME 26.04のスキーマへのキー設定適用を確認。
+- Ubuntu 26.04のR 4.5.2と据え置きradianの依存には非互換があるため、その構成ではradianを自動導入しない。
 
-新規OS全体への通し実行、実際のログインシェル変更、GNOMEのキー操作そのものは
-この検証では行っていない。GNOMEの変更処理はメモリ上のGSettingsで検証した。
-このPCで `--check --with-ai` を実行した際の不足は `clangd`。新規セットアップではaptから導入する。
+新規OS全体への通し実行、ログインシェル変更、Ubuntu 26.04実機での
+Wayland・日本語入力・クリップボード操作は未検証。
 
 ```sh
 GSETTINGS_BACKEND=memory /usr/bin/python3 -m unittest discover -s tests -v
 bash bootstrap.sh --dry-run
-bash bootstrap.sh --check
+bash bootstrap.sh --check --no-chsh --with-ai
+nvim --headless --cmd 'let g:dotfiles_bootstrap = 1' '+lua dofile("tests/smoke-nvim.lua")'
 ```
 
 復旧の記録・バックアップの場所は [復旧記録](docs/linux-recovery-2026-11-09.md) にある。

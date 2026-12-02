@@ -1,4 +1,4 @@
-# Versions preserved from the working Anaconda Python 3.12.7 provider.
+# Neovim provider on uv-managed Python 3.12.7; dependencies checked 2026-12-02.
 pynvim==0.6.0
-greenlet==3.0.1
-msgpack==1.0.3
+greenlet==3.5.6
+msgpack==1.2.4

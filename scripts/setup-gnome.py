@@ -14,7 +14,7 @@ def check():
     for path in media.get_strv("custom-keybindings"):
         item = Gio.Settings.new_with_path("org.gnome.settings-daemon.plugins.media-keys.custom-keybinding", path)
         terminal |= (item.get_string("binding") == "<Alt>Return" and
-                     item.get_string("command") in ("alacritty", str(Path.home() / ".cargo/bin/alacritty")))
+                     item.get_string("command") in ("alacritty", str(Path.home() / ".cargo/bin/alacritty"), str(Path.home() / ".local/bin/alacritty")))
     return (wm.get_strv("close") == ["<Alt>BackSpace"] and
             inputs.get_value("sources").unpack() == [("ibus", "mozc-jp"), ("xkb", "jp")] and
             "ctrl:nocaps" in inputs.get_strv("xkb-options") and terminal)
@@ -45,7 +45,7 @@ def apply(backup):
     target = None
     for path in paths:
         item = Gio.Settings.new_with_path(schema, path)
-        if item.get_string("name") == "Alacritty" or item.get_string("command") == "alacritty":
+        if item.get_string("name") == "Alacritty" or item.get_string("command") in ("alacritty", str(Path.home() / ".cargo/bin/alacritty"), str(Path.home() / ".local/bin/alacritty")):
             target = item
         elif item.get_string("binding") == "<Alt>Return":
             raise RuntimeError("Alt+Return is already assigned to a different custom shortcut; review it in GNOME Settings.")
@@ -58,7 +58,7 @@ def apply(backup):
         paths.append(path)
         target = Gio.Settings.new_with_path(schema, path)
     put(target, "name", GLib.Variant("s", "Alacritty"))
-    put(target, "command", GLib.Variant("s", str(Path.home() / ".cargo/bin/alacritty")))
+    put(target, "command", GLib.Variant("s", str(Path.home() / ".local/bin/alacritty")))
     put(target, "binding", GLib.Variant("s", "<Alt>Return"))
     put(media, "custom-keybindings", GLib.Variant("as", paths))
     Gio.Settings.sync()

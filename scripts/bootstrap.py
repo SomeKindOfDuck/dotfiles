@@ -1,7 +1,8 @@
 #!/usr/bin/python3
-"""Rebuild this user's terminal environment on Ubuntu 22.04 x86_64."""
+"""Rebuild this user's terminal environment on Ubuntu LTS x86_64."""
 import argparse
 import datetime
+import gzip
 import hashlib
 import json
 import os
@@ -30,9 +31,9 @@ def capture(args):
     return subprocess.check_output(list(map(str, args)), text=True, stderr=subprocess.DEVNULL).strip()
 
 
-def version_matches(binary, version):
+def version_matches(binary, version, args=None):
     try:
-        output = capture([binary, "--version"])
+        output = capture([binary] + (args or ["--version"]))
         return re.search(r"(?<![\d.])v?" + re.escape(version) + r"(?![\d.])", output) is not None
     except (OSError, subprocess.CalledProcessError):
         return False
@@ -102,7 +103,7 @@ class Bootstrap:
             shutil.copy2(path, dest, follow_symlinks=False)
 
     def write(self, path, value):
-        if path.is_file() and path.read_text() == value:
+        if path.is_file() and path.read_bytes() == value.encode():
             return
         self.save(path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,11 +151,13 @@ class Bootstrap:
             run(sudo + ["apt-get", "install", "-y", "--no-remove", "--no-install-recommends"] + missing)
 
     def binaries(self):
-        for name in ("chezmoi", "uv", "node", "nvim"):
-            asset = SPEC["assets"][name]
+        for name, asset in SPEC["assets"].items():
+            if "bins" not in asset:
+                continue
             existing = shutil.which(name)
             # Snap entry points must remain Snap entry points, never symlink their payloads.
-            if existing and version_matches(existing, asset["version"]):
+            if (existing and (name == "chezmoi" or Path(existing) == self.bin / name)
+                    and version_matches(existing, asset["version"], asset.get("version_args"))):
                 print(f"Already installed: {name} {asset['version']}")
                 if name == "chezmoi":
                     self.chezmoi = existing
@@ -166,22 +169,58 @@ class Bootstrap:
                 with tempfile.TemporaryDirectory(dir=self.tools) as d:
                     unpacked = Path(d) / "unpacked"
                     unpacked.mkdir()
-                    extract(self.download(name), unpacked)
+                    archive = self.download(name)
+                    kind = asset.get("format", "archive")
+                    if kind in ("binary", "gzip"):
+                        payload = gzip.decompress(archive.read_bytes()) if kind == "gzip" else archive.read_bytes()
+                        (unpacked / name).write_bytes(payload)
+                    else:
+                        extract(archive, unpacked)
                     source = unpacked / asset["root"]
+                    for relative in asset["bins"].values():
+                        (source / relative).chmod(0o755)
                     if destination.exists():
                         raise RuntimeError(f"Incomplete install at {destination}; move it aside and retry")
                     source.rename(destination)
                 marker.write_text(asset["sha256"] + "\n")
+            if not version_matches(destination / asset["bins"][name], asset["version"], asset.get("version_args")):
+                raise RuntimeError(f"{name} {asset['version']} failed its version check")
             for binary, relative in asset["bins"].items():
                 self.link(self.bin / binary, destination / relative)
-            if not version_matches(self.bin / name, asset["version"]):
-                raise RuntimeError(f"{name} {asset['version']} failed its version check")
             if name == "chezmoi":
                 self.chezmoi = str(self.bin / name)
 
+    def source_tools(self):
+        for package in SPEC["source"]:
+            name, version = package["name"], package["version"]
+            destination = self.tools / f"{name}-{version}"
+            marker = destination / ".dotfiles-complete"
+            if not marker.exists():
+                self.tools.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=self.tools) as d:
+                    source = Path(d)
+                    extract(self.download(name + "-source"), source)
+                    source /= SPEC["assets"][name + "-source"]["root"]
+                    configure = ["./configure", "--prefix=" + str(destination)]
+                    flags = ["NO_GETTEXT=YesPlease", "NO_TCLTK=YesPlease"] if name == "git" else []
+                    if name == "git":
+                        configure.append("--without-tcltk")
+                    run(configure, cwd=source)
+                    run(["make", "-j4"] + flags, cwd=source)
+                    run(["make", "install"] + flags, cwd=source)
+                marker.write_text(SPEC["assets"][name + "-source"]["sha256"] + "\n")
+            if not version_matches(destination / "bin" / name, version, ["-V"] if name == "tmux" else None):
+                raise RuntimeError(f"{name} {version} failed its version check")
+            if name == "tmux":
+                launcher = (REPO / "setup/tmux-launcher.sh").read_text().replace("@VERSION@", version)
+                self.write(self.bin / name, launcher)
+                (self.bin / name).chmod(0o755)
+            else:
+                self.link(self.bin / name, destination / "bin" / name)
+
     def cargo(self):
         selected = [p for p in SPEC["cargo"] if not (self.args.no_desktop and p.get("desktop"))]
-        missing = [p for p in selected if not version_matches(self.home / ".cargo/bin" / p["bin"], p["version"])]
+        missing = [p for p in selected if not version_matches(self.bin / p["bin"], p["version"])]
         if not missing:
             return
         cargo = self.home / ".cargo/bin/cargo"
@@ -190,13 +229,17 @@ class Bootstrap:
             installer.chmod(0o755)
             run([installer, "-y", "--no-modify-path", "--profile", "minimal", "--default-toolchain", SPEC["rust"]])
         rustc = self.home / ".cargo/bin/rustc"
-        toolchain = []
         if not version_matches(rustc, SPEC["rust"]):
             run([self.home / ".cargo/bin/rustup", "toolchain", "install", SPEC["rust"], "--profile", "minimal"])
-            toolchain = ["+" + SPEC["rust"]]
+            run([self.home / ".cargo/bin/rustup", "default", SPEC["rust"]])
         for package in missing:
-            self.save(self.home / ".cargo/bin" / package["bin"])
-            run([cargo] + toolchain + ["install", "--locked", "--force", "--version", package["version"], package["package"]])
+            destination = self.tools / f"{package['package']}-{package['version']}"
+            if not version_matches(destination / "bin" / package["bin"], package["version"]):
+                run([cargo, "+" + SPEC["rust"], "install", "--locked", "--root", destination,
+                     "--version", package["version"], package["package"]])
+            self.link(self.bin / package["bin"], destination / "bin" / package["bin"])
+            # Existing desktop shortcuts may still refer to the old Cargo path.
+            self.link(self.home / ".cargo/bin" / package["bin"], destination / "bin" / package["bin"])
 
     def fonts(self):
         if self.args.no_desktop:
@@ -227,6 +270,10 @@ class Bootstrap:
             self.save(path)
         (self.backup / "new-files.json").write_text(json.dumps(absent, indent=2) + "\n")
         run(cmd + ["apply", "--force"])
+        legacy = self.config / "alacritty/alacritty.yml"
+        if legacy.exists():
+            self.save(legacy)
+            legacy.unlink()
         chez_config = self.config / "chezmoi/chezmoi.toml"
         if not chez_config.exists():
             # Persist this checkout when the caller cloned it somewhere nonstandard.
@@ -285,13 +332,13 @@ class Bootstrap:
             unpacked.rename(destination)
         self.write(destination.parent / "db.json", json.dumps({
             "installed-version": asset["version"],
-            "installed-version-published-at": 1686728412000,
+            "installed-version-published-at": int(datetime.datetime.fromisoformat(asset["published_at"].replace("Z", "+00:00")).timestamp() * 1000),
         }, indent=2) + "\n")
 
     def desktop(self):
         if self.args.no_desktop:
             return
-        self.write(self.data / "applications/Alacritty.desktop", "[Desktop Entry]\nType=Application\nName=Alacritty\nComment=Terminal emulator\nExec=" + str(self.home / ".cargo/bin/alacritty") + "\nIcon=utilities-terminal\nTerminal=false\nCategories=System;TerminalEmulator;\n")
+        self.write(self.data / "applications/Alacritty.desktop", "[Desktop Entry]\nType=Application\nName=Alacritty\nComment=Terminal emulator\nExec=" + str(self.bin / "alacritty") + "\nIcon=utilities-terminal\nTerminal=false\nCategories=System;TerminalEmulator;\n")
         if os.environ.get("DBUS_SESSION_BUS_ADDRESS") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
             run(["/usr/bin/python3", REPO / "scripts/setup-gnome.py", "--backup", self.backup / "gnome.json"])
         else:
@@ -299,9 +346,13 @@ class Bootstrap:
 
     def shell(self):
         user = pwd.getpwuid(os.getuid())
-        if not self.args.no_chsh and user.pw_shell != "/usr/bin/fish":
+        target = str(self.bin / "fish")
+        if not self.args.no_chsh and user.pw_shell != target:
             (self.backup / "login-shell.txt").write_text(user.pw_shell + "\n")
-            run((["sudo"] if os.geteuid() else []) + ["chsh", "-s", "/usr/bin/fish", user.pw_name])
+            sudo = ["sudo"] if os.geteuid() else []
+            if target not in Path("/etc/shells").read_text().splitlines():
+                run(sudo + ["tee", "-a", "/etc/shells"], input=target + "\n", text=True)
+            run(sudo + ["chsh", "-s", target, user.pw_name])
 
     def ai(self):
         if not self.args.with_ai:
@@ -321,13 +372,24 @@ class Bootstrap:
             if not ok:
                 failures.append(label)
 
-        for name in ("chezmoi", "uv", "node", "nvim"):
-            report(f"{name} {SPEC['assets'][name]['version']}", version_matches(name, SPEC["assets"][name]["version"]))
+        for name, asset in SPEC["assets"].items():
+            if "bins" in asset:
+                report(f"{name} {asset['version']}", version_matches(name, asset["version"], asset.get("version_args")))
+        for package in SPEC["source"]:
+            name = package["name"]
+            report(f"{name} {package['version']}", version_matches(name, package["version"], ["-V"] if name == "tmux" else None))
         for p in SPEC["cargo"]:
             if not (self.args.no_desktop and p.get("desktop")):
-                report(f"{p['bin']} {p['version']}", version_matches(self.home / ".cargo/bin" / p["bin"], p["version"]))
-        for name in ("fish", "tmux", "direnv", "fzf", "npm", "R", "radian", "pynvim-python", "isort", "ipython", "clangd"):
+                report(f"{p['bin']} {p['version']}", version_matches(p["bin"], p["version"]))
+        for name in ("fish", "tmux", "direnv", "fzf", "npm", "R", "pynvim-python", "isort", "ipython", "clangd"):
             report(name, shutil.which(name) is not None)
+        try:
+            if capture(["Rscript", "--vanilla", "-e", 'cat(getRversion() < "4.5")']) == "TRUE":
+                report("radian 0.6.6 (held)", version_matches("radian", "0.6.6"))
+            else:
+                print("SKIP  radian: held release is incompatible with R >= 4.5; use R")
+        except (OSError, subprocess.CalledProcessError):
+            report("R/radian compatibility", False)
         report("Python 3.11.15 (default)", version_matches(self.bin / "python", "3.11.15"))
         for name, version in SPEC["coc"].items():
             path = self.config / "coc/extensions/node_modules" / name / "package.json"
@@ -345,11 +407,13 @@ class Bootstrap:
         for filename in ("coc.nvim/build/index.js", "telescope-fzf-native.nvim/build/libfzf.so"):
             report("Neovim build: " + filename, (self.data / "nvim/lazy" / filename).is_file())
         for name in ("python", "r", "lua", "vim"):
-            report("Tree-sitter: " + name, (self.data / "nvim/lazy/nvim-treesitter/parser" / (name + ".so")).is_file())
+            report("Tree-sitter: " + name, (self.data / "nvim/site/parser" / (name + ".so")).is_file())
+            report("Tree-sitter highlights: " + name,
+                   (self.data / "nvim/site/queries" / name / "highlights.scm").is_file())
         try:
-            report("R languageserver 0.3.15", capture(["Rscript", "--vanilla", "-e", 'cat(as.character(packageVersion("languageserver")))']) == "0.3.15")
+            report("R languageserver " + SPEC["r_languageserver"], capture(["Rscript", "--vanilla", "-e", '.libPaths(c(path.expand("~/.local/share/dotfiles/r-library"), .libPaths())); cat(as.character(packageVersion("languageserver")))']) == SPEC["r_languageserver"])
         except (OSError, subprocess.CalledProcessError):
-            report("R languageserver 0.3.15", False)
+            report("R languageserver " + SPEC["r_languageserver"], False)
         if not self.args.no_desktop:
             try:
                 report("Hack Nerd Font", "Hack Nerd Font" in capture(["fc-match", "-f", "%{family}", "Hack Nerd Font"]))
@@ -362,7 +426,7 @@ class Bootstrap:
             else:
                 print("SKIP  GNOME settings: check again in a desktop session")
         if not self.args.no_chsh:
-            report("fish login shell", pwd.getpwuid(os.getuid()).pw_shell == "/usr/bin/fish")
+            report("fish login shell", pwd.getpwuid(os.getuid()).pw_shell == str(self.bin / "fish"))
         if self.args.with_ai:
             for name, version in SPEC["ai"].items():
                 report(name + " " + version, version_matches(name, version))
@@ -382,16 +446,20 @@ def main():
     parser.add_argument("--no-desktop", action="store_true", help="skip Alacritty, fonts, GNOME and Japanese input")
     parser.add_argument("--no-chsh", action="store_true", help="keep the login shell")
     parser.add_argument("--with-ai", action="store_true", help="also install Codex and Claude Code; logins are separate")
+    parser.add_argument("--user-only", action="store_true", help="update user tools/settings without apt or changing the login shell")
     args = parser.parse_args()
+    if args.user_only:
+        args.no_chsh = True
     if args.dry_run:
         print("Target: " + SPEC["platform"])
-        print("1. apt: " + " ".join(SPEC["apt"] + ([] if args.no_desktop else SPEC["apt_desktop"])))
-        print("2. Pinned, SHA256-verified chezmoi, uv, Node/npm, Neovim")
+        print("1. apt: " + ("skipped (--user-only)" if args.user_only else " ".join(SPEC["apt"] + ([] if args.no_desktop else SPEC["apt_desktop"]))))
+        print("2. Pinned, SHA256-verified user tools: " + ", ".join(name for name, asset in SPEC["assets"].items() if "bins" in asset))
+        print("   Source builds: " + ", ".join(p["name"] + " " + p["version"] for p in SPEC["source"]))
         print("3. Rust " + SPEC["rust"] + ": " + ", ".join(p["package"] + " " + p["version"] for p in SPEC["cargo"] if not (args.no_desktop and p.get("desktop"))))
         print("4. Backup managed settings, then chezmoi apply")
         print("5. uv Python/REPL tools, R languageserver; locked Neovim plugins and CoC extensions")
         if not args.no_desktop:
-            print("6. Hack Nerd Font 3.0.2; Alacritty launcher; GNOME Alt+Return, Alt+BackSpace, Caps→Ctrl, Mozc/Japanese input")
+            print("6. Hack Nerd Font " + SPEC["assets"]["font"]["version"] + "; Alacritty launcher; GNOME Alt+Return, Alt+BackSpace, Caps→Ctrl, Mozc/Japanese input")
         if not args.no_chsh:
             print("7. Set login shell to fish (new login required)")
         if args.with_ai:
@@ -405,14 +473,16 @@ def main():
     if os.environ.get("SUDO_USER"):
         raise RuntimeError("Run bootstrap.sh as your login user, without sudo. It requests sudo only for system packages/chsh.")
     release = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines() if "=" in line)
-    if release.get("ID", "").strip('"') != "ubuntu" or release.get("VERSION_ID", "").strip('"') != "22.04" or platform.machine() != "x86_64":
-        raise RuntimeError("Supported target: Ubuntu 22.04 x86_64. Review the manifest before porting to another OS.")
+    if release.get("ID", "").strip('"') != "ubuntu" or release.get("VERSION_ID", "").strip('"') not in SPEC["ubuntu_versions"] or platform.machine() != "x86_64":
+        raise RuntimeError("Supported target: " + SPEC["platform"])
     if setup.config != setup.home / ".config" or setup.data != setup.home / ".local/share":
         raise RuntimeError("This chezmoi layout requires the standard ~/.config and ~/.local/share directories.")
     setup.backup.mkdir(parents=True, mode=0o700)
     print(f"Backup: {setup.backup}", flush=True)
-    setup.apt()
+    if not args.user_only:
+        setup.apt()
     setup.binaries()
+    setup.source_tools()
     setup.cargo()
     setup.fonts()
     setup.settings()

@@ -4,20 +4,23 @@ end
 
 # User tools, including uv-managed Python and Python tools.
 fish_add_path --global --move $HOME/.local/npm/bin $HOME/.local/bin $HOME/.cargo/bin
+if test -x $HOME/.local/bin/fish
+    set -gx SHELL $HOME/.local/bin/fish
+end
 starship init fish | source
 
 alias v "nvim"
-alias e "exa"
-alias el "exa -l"
-alias ea "exa -a"
-alias eal "exa -la"
+alias e "eza"
+alias el "eza -l"
+alias ea "eza -a"
+alias eal "eza -la"
 alias tree "e -T"
 alias fcd "cd (fd --type d --hidden . $HOME | fzf --height 40% --border)"
 alias opj "cd (fd --type d --hidden . $HOME | fzf --height 40% --border) && v"
 
-# exec exa -l and venv_exists just after cd
+# List the directory and activate its project environment after cd.
 function cd
-  builtin cd $argv; and exa -l
+  builtin cd $argv; and eza -l
   venv_exists (pwd)
 end
 

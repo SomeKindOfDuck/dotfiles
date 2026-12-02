@@ -19,9 +19,20 @@ local function setup()
   lazy.build({ plugins = { "coc.nvim", "telescope-fzf-native.nvim" }, wait = true, show = false })
   check_tasks()
   lazy.load({ plugins = { "nvim-treesitter" } })
-  require("nvim-treesitter.install").update({ with_sync = true })({ "python", "r", "lua", "vim" })
+  local ts = require("nvim-treesitter")
+  ts.install({ "python", "r", "lua", "vim" }):wait(300000)
+  ts.update():wait(300000)
+  local site = vim.fn.stdpath("data") .. "/site"
   for _, name in ipairs({ "python", "r", "lua", "vim" }) do
-    assert(vim.treesitter.language.add(name), "Missing parser: " .. name)
+    if not vim.uv.fs_stat(site .. "/queries/" .. name .. "/highlights.scm") then
+      ts.install({ name }, { force = true }):wait(300000)
+    end
+  end
+  vim.opt.runtimepath:remove(site)
+  vim.opt.runtimepath:prepend(site)
+  for _, name in ipairs({ "python", "r", "lua", "vim" }) do
+    assert(vim.treesitter.language.add(name, { path = site .. "/parser/" .. name .. ".so" }), "Missing parser: " .. name)
+    assert(vim.treesitter.query.get(name, "highlights"), "Missing highlight query: " .. name)
   end
   local lock = vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
   assert(vim.deep_equal(lock, expected), "Plugin installation changed the lockfile")
