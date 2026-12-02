@@ -3,38 +3,166 @@
 この Linux マシンで実際に使っている設定を chezmoi で保存するリポジトリ。
 管理場所は chezmoi 標準の `~/.local/share/chezmoi` に統一する。
 
-## ターミナル環境をまとめてセットアップ
+## 新しいPCへのセットアップ
 
-対象は **Ubuntu 22.04 / x86_64**。通常のユーザーで次を実行する。
-apt とログインシェルの変更に必要な箇所だけ sudo を使用する。
+Ubuntuをインストールした後、以下を順番に行う。
+対象は **Ubuntu 22.04 / x86_64**。デスクトップのキー設定はGNOME向け。
+インターネット接続と、sudoを使える通常のログインユーザーが必要。
+設定先は標準の `~/.config` と `~/.local/share` を使う。
+
+### 1. OSを確認して、取得用のツールを入れる
+
+端末を開き、OSとCPUアーキテクチャを確認する。
+`VERSION_ID="22.04"`、`ID=ubuntu`、`x86_64` が対象。
 
 ```sh
-bash ~/.local/share/chezmoi/bootstrap.sh
+cat /etc/os-release
+uname -m
 ```
 
-新しいPCでは、この版を含むリポジトリを取得してから実行する。
-この版が GitHub に push されるまでは、現在のローカルコピーを使う。
+リポジトリの取得とセットアップの起動に必要なものを用意する。
+chezmoi、fish、Node、uvなどは後のスクリプトが導入する。
+
+```sh
+sudo apt-get update
+sudo apt-get install -y git ca-certificates python3
+```
+
+### 2. dotfilesを取得する
+
+移行元PCで使いたい変更をcommit・pushしてから、新しいPCで取得する。
+移行元にだけある未pushのコミットや未コミットの変更は、cloneでは取得できない。
+公開リポジトリのHTTPS cloneには、GitHubのSSH鍵は不要。
 
 ```sh
 git clone https://github.com/SomeKindOfDuck/dotfiles.git ~/.local/share/chezmoi
+ls ~/.local/share/chezmoi/bootstrap.sh ~/.local/share/chezmoi/scripts/bootstrap.py
+```
+
+最後のコマンドで、`bootstrap.sh` と `scripts/bootstrap.py` の両方が表示されることを確認する。
+`~/Programs/Github/dotfiles` にもう一つのコピーを作る必要はない。
+
+すでに `~/.local/share/chezmoi` がある場合は、cloneを繰り返さず、まず状態を確認する。
+
+```sh
+git -C ~/.local/share/chezmoi status --short --branch
+```
+
+ローカルの変更がなく、GitHubの版を取り込む場合は次を実行する。
+`--ff-only` で更新できない場合は、ローカルとGitHubの履歴を確認してから進める。
+
+```sh
+git -C ~/.local/share/chezmoi pull --ff-only
+```
+
+### 3. 導入内容とオプションを確認する
+
+まず変更予定を見る。このコマンドは通信も書き込みも行わない。
+
+```sh
+bash ~/.local/share/chezmoi/bootstrap.sh --dry-run
+```
+
+| オプション | 用途 |
+| --- | --- |
+| 指定なし | デスクトップ向け。ターミナル一式・GNOMEキー設定を導入し、ログインシェルをfishにする |
+| `--with-ai` | CodexとClaude Codeも導入する。ログインは後で行う |
+| `--no-desktop` | SSH先などで、Alacritty・フォント・GNOME・日本語入力の導入を省略する |
+| `--no-chsh` | 現在のログインシェルを維持する |
+
+オプションは組み合わせられる。例えば、SSH先の確認なら
+`--dry-run --no-desktop --no-chsh` を指定する。
+`--no-desktop` だけでは、ログインシェルのfishへの変更は省略されない。
+
+### 4. セットアップを実行する
+
+デスクトップPCでは、GNOMEにログインした状態の端末で実行する。
+スクリプト全体にsudoを付けず、通常のユーザーで起動する。
+aptとログインシェルの変更に必要な箇所だけsudoのパスワード入力を求められる。
+
+```sh
 bash ~/.local/share/chezmoi/bootstrap.sh
 ```
 
-`bootstrap.sh` 単体をコピーして実行する方法でも、標準の場所にリポジトリが
-なければ clone する。既存のリポジトリを自動で pull することはない。
+AI CLIも使う場合は、上のコマンドの代わりに次を実行する。
 
 ```sh
-bash ~/.local/share/chezmoi/bootstrap.sh --dry-run    # 変更予定のみ。通信・書き込みなし
-bash ~/.local/share/chezmoi/bootstrap.sh --check      # 現状と定義を照合。不足・差分は終了コード1
-bash ~/.local/share/chezmoi/bootstrap.sh --with-ai    # Codex / Claude Code も導入
-bash ~/.local/share/chezmoi/bootstrap.sh --no-desktop # SSH先など。Alacritty・フォント・GNOMEを省略
+bash ~/.local/share/chezmoi/bootstrap.sh --with-ai
 ```
 
-ログインシェルを変更したくない場合は `--no-chsh` を追加する。
-途中で失敗したら原因を解消して同じコマンドを再実行できる。
-初回は Rust 製CLIとRパッケージのビルドに時間がかかる。
-デスクトップのキー設定と既定シェルを使うには、完了後にログインし直す。
-GNOME セッションがない場合、キー設定は保留されるのでデスクトップ上で再実行する。
+SSH先でデスクトップ環境を入れず、現在のログインシェルも維持する場合は次を使う。
+
+```sh
+bash ~/.local/share/chezmoi/bootstrap.sh --no-desktop --no-chsh
+```
+
+初回はRust製CLIとRパッケージをビルドするため、処理完了まで待つ。
+設定の反映前にはバックアップを作成し、保存先を `Backup:` として表示する。
+既存の管理対象設定はリポジトリの内容に置き換わるので、すでに設定のあるPCでは
+先に変更予定と[バックアップの説明](#セットアップのバックアップ)を確認する。
+chezmoiの設定反映・Pythonセットアップ・Neovimのプラグイン導入はスクリプトに含まれ、
+別途実行する必要はない。
+
+### 5. ログインし直して確認する
+
+デスクトップではログアウトしてログインし直す。SSH先では接続し直す。
+続いて、導入時と同じオプションを付けてチェックする。
+標準構成なら次を実行する。
+
+```sh
+bash ~/.local/share/chezmoi/bootstrap.sh --check
+```
+
+AI CLIを含めた場合は `--check --with-ai`、SSH先の例なら
+`--check --no-desktop --no-chsh` にする。
+
+| 表示 | 意味・次の操作 |
+| --- | --- |
+| `OK` | その項目は導入定義と一致している |
+| `CHECK` | コマンドの不足、バージョン違い、設定の差分などがある。項目を確認する。終了コードは1 |
+| `SKIP GNOME settings` | GNOMEセッションがなく、キー設定は未確認。デスクトップの端末で標準構成のセットアップを再実行する |
+
+デスクトップでは、実際の操作も確認する。
+
+- **Alt+Return**でAlacrittyが開き、fishのプロンプトとフォントが表示される。
+- **Caps**がCtrlとして働き、**Alt+BackSpace**でウィンドウを閉じられる。
+- `tmux` が起動する。確認後は `exit` で終了できる。
+- `nvim` が起動して配色が反映され、`:CocInfo` で補完機能の状態を確認できる。
+- 新しい端末で `python --version` が標準の `Python 3.11.15` を示す。
+  プロジェクトの `.venv` を有効にした後は、その環境のPythonが優先される。
+
+### 6. 認証と個別プロジェクトを準備する
+
+`--with-ai` を選んだ場合は `codex` と `claude` をそれぞれ起動し、案内に沿ってログインする。
+GitHubへのpushに使う認証やSSH鍵も、そのPCで別途設定する。
+Gitの名前・メールアドレスはdotfilesの設定が反映されるので、必要に応じて確認する。
+
+```sh
+git config --global user.name
+git config --global user.email
+```
+
+研究リポジトリ・データ・各プロジェクトの `.venv` は自動で復元しない。
+必要なリポジトリを取得し、それぞれの手順に従って環境を用意する。
+
+### 途中で失敗したとき
+
+最後に表示された `ERROR:` と、その直前のコマンドの出力を確認する。
+通信やapt・ビルドのエラーを解消した後、**手順4と同じコマンド・オプション**で再実行する。
+リポジトリを削除してcloneし直す必要はない。
+
+| 状況 | 対応 |
+| --- | --- |
+| `Missing scripts/bootstrap.py` | セットアップを含む版が取得できていない。移行元のpush状況と、手順2の更新を確認する |
+| 対応OS・XDGディレクトリのエラー | 手順1のOS・アーキテクチャと、標準の設定先を使っているか確認する |
+| GNOMEの設定が保留された | GNOMEのデスクトップ端末から、`--no-desktop` を付けずに再実行する |
+| 導入後も `CHECK` が残る | 不足するツールか設定差分かを確認する。設定差分は `chezmoi diff` で見られる |
+
+導入後に自分で編集した設定を残したい場合は、再実行の前に
+[普段の保存手順](#普段の保存手順)で管理元へ取り込む。
+導入前へ戻したい場合は、次の[バックアップの説明](#セットアップのバックアップ)を参照する。
+
+## 復元するもの
 
 | 復元するもの | 内容 |
 | --- | --- |
