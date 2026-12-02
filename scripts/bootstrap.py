@@ -459,7 +459,7 @@ def main():
         print("4. Backup managed settings, then chezmoi apply")
         print("5. uv Python/REPL tools, R languageserver; locked Neovim plugins and CoC extensions")
         if not args.no_desktop:
-            print("6. Hack Nerd Font " + SPEC["assets"]["font"]["version"] + "; Alacritty launcher; GNOME Alt+Return, Alt+BackSpace, Caps→Ctrl, Mozc/Japanese input")
+            print("6. Hack Nerd Font " + SPEC["assets"]["font"]["version"] + "; Alacritty launcher; GNOME Alt+Return, Alt+BackSpace, Caps→Ctrl, release Alt+Space for tmux, Mozc/Japanese input")
         if not args.no_chsh:
             print("7. Set login shell to fish (new login required)")
         if args.with_ai:

@@ -128,6 +128,8 @@ AI CLIを含めた場合は `--check --with-ai`、SSH先の例なら
 - **Alt+Return**でAlacrittyが開き、fishのプロンプトとフォントが表示される。
 - **Caps**がCtrlとして働き、**Alt+BackSpace**でウィンドウを閉じられる。
 - `tmux` が起動する。確認後は `exit` で終了できる。
+- tmuxで **Alt+Space**、続けて **r** を押すとウィンドウ名の変更欄が開く。
+  **Esc**で取り消す。GNOMEのウィンドウメニューが開く場合はキー設定が未反映。
 - `nvim` が起動して配色が反映され、`:CocInfo` で補完機能の状態を確認できる。
 - 新しい端末で `python --version` が標準の `Python 3.11.15` を示す。
   プロジェクトの `.venv` を有効にした後は、その環境のPythonが優先される。
@@ -193,6 +195,22 @@ Ubuntu 22.04で更新・起動テストを行い、Ubuntu 26.04の最小環境�
 GNOME設定スキーマへの適用を確認した。26.04の実デスクトップでの
 Wayland・日本語入力・クリップボード操作は、手順5で確認する。
 
+## Ubuntu 26.04への移行
+
+新規インストールしたUbuntu 26.04（GNOME、x86_64）では、上の新規セットアップ手順を使う。
+このPCのホーム全体や `.venv` をコピーする必要はない。必要なデータ・研究リポジトリ・認証は別途準備する。
+
+- 26.04のGNOMEセッションは[Waylandのみ](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/#wayland-session)。
+  AlacrittyはWayland対応でビルドし、Neovim用には `wl-clipboard` を導入する。
+- GNOME標準の[Alt+Spaceはウィンドウメニュー](https://help.gnome.org/gnome-help/keyboard-shortcuts-set.html)で、tmuxのprefixと重複する。
+  セットアップではGNOME側のこの割り当てだけを外し、別のキーが登録されていれば維持する。
+  元の設定は `gnome.json` に保存し、`--check` でも競合を検出する。
+- OS付属Python 3.14はセットアップに使用する。普段使うPythonとNeovim用のPythonは従来どおりuvで別途導入する。
+- R 4.5以降では、保留中のradianを導入せず標準Rを使う。R言語サーバーは専用ライブラリへ導入する。
+
+最小環境での互換性確認は済んでいるが、26.04実機での通しセットアップとGUI操作は未検証。
+導入後は手順5に加え、日本語入力と、Neovim・ブラウザー間のコピー＆ペーストを確認する。
+
 ## 復元するもの
 
 | 復元するもの | 内容 |
@@ -202,7 +220,7 @@ Wayland・日本語入力・クリップボード操作は、手順5で確認す
 | CLI | eza、bat、fd、ripgrep、bottom、Git、jq。`e` / `el` / `ea` / `eal` / `tree` は維持 |
 | Neovim | 0.12.7、設定・キー設定、`lazy-lock.json` のプラグイン、CoC拡張8個、Tree-sitterパーサー |
 | 言語環境 | Node 26.14.0 LTS / 同梱npm、uv / Python、IPython、pynvim、isort、R / radian、R・Lua・C/C++言語サーバー |
-| GNOME | Alt+ReturnでAlacritty、Alt+BackSpaceで閉じる、CapsをCtrl、Mozc＋日本語配列 |
+| GNOME | Alt+ReturnでAlacritty、Alt+BackSpaceで閉じる、CapsをCtrl、Alt+Spaceをtmux用に空ける、Mozc＋日本語配列 |
 | 任意 | `--with-ai` で Codex 0.173.0、Claude Code 2.1.334。認証は各PCで行う |
 
 バージョン・配布URL・SHA256は [setup/terminal.json](setup/terminal.json)、

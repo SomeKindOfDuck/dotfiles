@@ -16,6 +16,7 @@ def check():
         terminal |= (item.get_string("binding") == "<Alt>Return" and
                      item.get_string("command") in ("alacritty", str(Path.home() / ".cargo/bin/alacritty"), str(Path.home() / ".local/bin/alacritty")))
     return (wm.get_strv("close") == ["<Alt>BackSpace"] and
+            not any(key.lower() == "<alt>space" for key in wm.get_strv("activate-window-menu")) and
             inputs.get_value("sources").unpack() == [("ibus", "mozc-jp"), ("xkb", "jp")] and
             "ctrl:nocaps" in inputs.get_strv("xkb-options") and terminal)
 
@@ -35,6 +36,9 @@ def apply(backup):
 
     wm = Gio.Settings.new("org.gnome.desktop.wm.keybindings")
     put(wm, "close", GLib.Variant("as", ["<Alt>BackSpace"]))
+    # GNOME otherwise consumes the tmux prefix before it reaches the terminal.
+    menu_keys = [key for key in wm.get_strv("activate-window-menu") if key.lower() != "<alt>space"]
+    put(wm, "activate-window-menu", GLib.Variant("as", menu_keys))
     inputs = Gio.Settings.new("org.gnome.desktop.input-sources")
     put(inputs, "sources", GLib.Variant("a(ss)", [("ibus", "mozc-jp"), ("xkb", "jp")]))
     options = [v for v in inputs.get_strv("xkb-options") if not v.startswith(("ctrl:", "caps:"))]

@@ -13,6 +13,9 @@ class GnomeTest(unittest.TestCase):
         from gi.repository import Gio
         spec = importlib.util.spec_from_file_location("gnome", Path(__file__).resolve().parent.parent / "scripts/setup-gnome.py")
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        wm = Gio.Settings.new("org.gnome.desktop.wm.keybindings")
+        wm.set_strv("activate-window-menu", ["<Alt>space", "<Super>F10"])
+        previous_menu = wm.get_value("activate-window-menu").print_(True)
         media = Gio.Settings.new("org.gnome.settings-daemon.plugins.media-keys")
         path = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/"
         custom = Gio.Settings.new_with_path("org.gnome.settings-daemon.plugins.media-keys.custom-keybinding", path)
@@ -25,9 +28,14 @@ class GnomeTest(unittest.TestCase):
             module.apply(Path(d) / "second.json")
             self.assertEqual(len(media.get_strv("custom-keybindings")), 2)
             self.assertEqual(custom.get_string("command"), "existing-tool")
+            self.assertEqual(wm.get_strv("activate-window-menu"), ["<Super>F10"])
             self.assertTrue(module.check())
             records = json.loads((Path(d) / "first.json").read_text())
             self.assertTrue(any(row["key"] == "custom-keybindings" for row in records))
+            self.assertTrue(any(row["key"] == "activate-window-menu" and row["value"] == previous_menu
+                                for row in records))
+            wm.set_strv("activate-window-menu", ["<Alt>space"])
+            self.assertFalse(module.check(), "GNOME must not consume the tmux prefix")
 
 
 if __name__ == "__main__":
