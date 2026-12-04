@@ -158,8 +158,8 @@ git config --global user.email
 | 状況 | 対応 |
 | --- | --- |
 | `Missing scripts/bootstrap.py` | セットアップを含む版が取得できていない。移行元のpush状況と、手順2の更新を確認する |
-| Gitの `make` 中に `cargo: not found`、またはrustupの `unknown proxy name` | 初回導入処理を修正した移行用ブランチに更新し、同じコマンドを再実行する。下の「Ubuntu 26.04への移行」を参照。Cargoの手動導入やcloneのやり直しは不要 |
-| Neovimで `Plugin nvim-treesitter is not installed` | 初回起動時の読み込み順序を修正した移行用ブランチに更新し、セットアップを再実行する。プラグインを手動でcloneする必要はない |
+| Gitの `make` 中に `cargo: not found`、またはrustupの `unknown proxy name` | 初回導入処理を修正した最新の `main` に更新し、同じコマンドを再実行する。Cargoの手動導入やcloneのやり直しは不要 |
+| Neovimで `Plugin nvim-treesitter is not installed` | 初回起動時の読み込み順序を修正した最新の `main` に更新し、セットアップを再実行する。プラグインを手動でcloneする必要はない |
 | 対応OS・XDGディレクトリのエラー | 手順1のOS・アーキテクチャと、標準の設定先を使っているか確認する |
 | GNOMEの設定が保留された | GNOMEのデスクトップ端末から、`--no-desktop` を付けずに再実行する |
 | 導入後も `CHECK` が残る | 不足するツールか設定差分かを確認する。設定差分は `chezmoi diff` で見られる |
@@ -200,18 +200,22 @@ Wayland・日本語入力・クリップボード操作は、手順5で確認す
 
 ## Ubuntu 26.04への移行
 
+Ubuntu 22.04と26.04は、どちらも `main` の同じセットアップを使う。
+移行用ブランチで修正したRust／Cargoの導入順序・rustupの実行名、Neovimの初回起動、
+GNOMEのキー競合は両OSに共通するため、`main` に統合した。
+
 新規インストールしたUbuntu 26.04（GNOME、x86_64）では、上の新規セットアップ手順を使う。
 このPCのホーム全体や `.venv` をコピーする必要はない。必要なデータ・研究リポジトリ・認証は別途準備する。
 
-移行用の修正は `migration/ubuntu-26.04` ブランチにある。clone後、セットアップ前に切り替える。
-途中で失敗した場合も、この手順で更新してからセットアップを再実行できる。
+`migration/ubuntu-26.04` を使っていたPCは、次の手順で `main` に切り替えて更新する。
 
 ```sh
 git -C ~/.local/share/chezmoi fetch origin
-git -C ~/.local/share/chezmoi switch migration/ubuntu-26.04
+git -C ~/.local/share/chezmoi switch main
 git -C ~/.local/share/chezmoi pull --ff-only
-bash ~/.local/share/chezmoi/bootstrap.sh
 ```
+
+セットアップが途中で止まっていた場合は、更新後に手順4と同じコマンド・オプションで再実行する。
 
 - 26.04のGNOMEセッションは[Waylandのみ](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/#wayland-session)。
   AlacrittyはWayland対応でビルドし、Neovim用には `wl-clipboard` を導入する。
@@ -390,7 +394,7 @@ Python バージョンごとに互換性のある 8 系を解決するため、I
 `umask = 0o022` を指定し、設定ファイルは `644`、通常の設定ディレクトリは `755`、
 `private_` のディレクトリは `700` とする。
 
-## 検証（2026-12-02更新）
+## 検証（2026-12-04更新）
 
 - Ubuntu 22.04でバイナリを更新し、Git・tmux・Tree-sitter CLI・Alacrittyをビルド。
 - 仮想画面でAlacrittyのTOML読込・フォント描画・fish起動を確認。
@@ -401,6 +405,8 @@ Python バージョンごとに互換性のある 8 系を解決するため、I
 - R言語サーバーは専用ライブラリに導入。radian、IPythonランチャー、研究用環境は維持。
 - Ubuntu 26.04.1の最小環境でaptパッケージ解決、主要ツール起動、Python 3.14による自動テスト、GNOME 26.04のスキーマへのキー設定適用を確認。
 - Ubuntu 26.04のR 4.5.2と据え置きradianの依存には非互換があるため、その構成ではradianを自動導入しない。
+- 初回導入の追加修正はUbuntu 22.04で検証。空のユーザー領域からRust／Cargoの導入とGitのビルド、空のNeovim領域から全プラグイン・パーサーの導入、再実行、通常起動の動作を確認。
+- `main` 統合時にUbuntu 22.04で自動テスト9件と主要ツール・設定のチェックが成功。GNOME設定の変更はメモリ上のGSettingsで検証。
 
 新規OS全体への通し実行、ログインシェル変更、Ubuntu 26.04実機での
 Wayland・日本語入力・クリップボード操作は未検証。
